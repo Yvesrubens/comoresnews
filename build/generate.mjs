@@ -4,7 +4,7 @@ import cats from '../config/categories.json' with { type: 'json' };
 import { loadArticles, isPublishable } from './lib/content.mjs';
 import { makeClient, loadArticlesFromSupabase, loadBreves } from './lib/supabase-source.mjs';
 import { injectNewsletter } from './lib/newsletter.mjs';
-import { metaTags, jsonLdArticle, sitemapXml } from './lib/seo.mjs';
+import { metaTags, jsonLdArticle, sitemapXml, rssXml, newsSitemapXml, robotsTxt } from './lib/seo.mjs';
 import { injectAds } from './lib/ads.mjs';
 import { injectAnalytics } from './lib/analytics.mjs';
 import { injectConsent } from './lib/consent.mjs';
@@ -54,7 +54,7 @@ ${figure}<div class="cn-article-body">${renderMarkdown(a.body, P) + sourceLine(a
 ${suite.length ? titreSection('À lire aussi') + grille(suite, opts).replace('class="cn-grille"', 'class="cn-grille quatre"') : ''}`;
   return page({
     titre: a.seoTitle || a.title, prefix: P, contenu, jour, catsCfg, actif: a.category,
-    head: `<link rel="canonical" href="${esc(url)}">\n` + metaTags(a, url) + '\n' + jsonLdArticle(a, url),
+    head: `<link rel="canonical" href="${esc(url)}">\n` + metaTags(a, url) + '\n' + jsonLdArticle(a, url, LOGO),
     titres: titresDuJour(articles, jour, pickUne(articles, 4)),
   });
 }
@@ -95,14 +95,19 @@ export function buildCategoryPage(slug, articles, catsCfg, jour = breveDayKey(ne
 // Rubriques de l'accueil limitées (la suite est sur la page de la rubrique).
 const HOME_SECTION_MAX = 3;
 
-const HOME_HEAD = `<link rel="canonical" href="index.html"/>
+// Logo de l'éditeur (données structurées) et image de partage de l'accueil.
+const LOGO = `${BASE}/wp-content/uploads/2026/06/Logo-4.png`;
+
+const HOME_HEAD = `<link rel="canonical" href="${BASE}/"/>
 <meta name="description" content="L'actualité des Comores et de la diaspora comorienne">
 <meta property="og:description" content="L'actualité des Comores et de la diaspora comorienne">
 <meta property="og:site_name" content="Comoresnews">
 <meta property="og:locale" content="fr-FR">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Comoresnews">
-<meta property="og:url" content="index.html">
+<meta property="og:url" content="${BASE}/">
+<meta property="og:image" content="${LOGO}">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [
@@ -209,6 +214,9 @@ export async function main({ now, jour = now, outDir = '_site' }) {
     .concat(validCats.map(s => ({ loc: `${BASE}/${categoryPath(s)}`, lastmod: now })))
     .concat(all.map(a => ({ loc: `${BASE}/${articlePath(a.date, a.slug)}`, lastmod: a.date })));
   write(outDir, 'sitemap.xml', sitemapXml(sitemapEntries));
+  write(outDir, 'news-sitemap.xml', newsSitemapXml(all, BASE));
+  write(outDir, 'rss.xml', rssXml(all, BASE));
+  write(outDir, 'robots.txt', robotsTxt(BASE));
   await optimizeImages(outDir);
   console.log(`Build OK: ${all.length} articles -> ${outDir}`);
 }

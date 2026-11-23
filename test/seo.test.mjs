@@ -26,9 +26,9 @@ test('metaTags: pas de balise keywords si liste vide', () => {
   assert.doesNotMatch(html, /name="keywords"/);
 });
 
-test('jsonLdArticle contient le type Article et le titre', () => {
+test('jsonLdArticle contient le type NewsArticle et le titre', () => {
   const s = jsonLdArticle(a, 'https://c.com/a/');
-  assert.match(s, /"@type":"Article"/);
+  assert.match(s, /"@type":"NewsArticle"/);
   assert.match(s, /Titre|SEO/);
   assert.match(s, /application\/ld\+json/);
 });

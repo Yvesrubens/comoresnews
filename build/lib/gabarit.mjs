@@ -50,6 +50,7 @@ ${/name=["']robots["']/.test(head) ? '' : "<meta name='robots' content='max-imag
 <link rel="apple-touch-icon" href="${fav}cropped-Favicone-180x180.png">
 <meta name="msapplication-TileImage" content="${fav}cropped-Favicone-270x270.png">
 <link rel="stylesheet" href="${prefix}assets/cn.css">
+<link rel="alternate" type="application/rss+xml" title="Comoresnews" href="${prefix}rss.xml">
 ${head}
 </head>
 <body>

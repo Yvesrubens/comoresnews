@@ -111,7 +111,7 @@ test('buildHome : remplit la page, aucun marqueur ni contenu figé, ancres pub',
   assert.match(html, /Mon titre/);
   assert.doesNotMatch(html, /{{|Le Grand Mariage/);
   assert.ok(html.includes('<div id="cn-ad-top"></div>') && html.includes('id="cn-sidebar-ads"'));
-  assert.ok(html.includes('<link rel="canonical" href="index.html"/>'));
+  assert.ok(html.includes('<link rel="canonical" href="https://comoresnews.com/"/>'));
   assert.ok(html.includes('og:site_name') && html.includes('<title>Comoresnews |'));
   assert.doesNotThrow(() => buildHome([], cats));
 });
