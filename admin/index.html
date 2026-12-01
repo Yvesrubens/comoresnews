@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap">
 <title>Comoresnews — Back-office</title>
 <style>
   :root { --brand:#111; --accent:#c0392b; --ok:#1e824c; --border:#e3e3e3; --muted:#777; }
@@ -85,6 +87,9 @@
   .linkbox { border:1px solid var(--border); border-radius:6px; padding:12px; margin-bottom:8px; background:#fafafa; }
   .linkbox .lk-res button { display:block; width:100%; text-align:left; margin:4px 0; }
   .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .visuel-box { border:1px solid var(--border); border-radius:8px; padding:14px; margin:10px 0; background:#fafafa; display:flex; gap:18px; flex-wrap:wrap; }
+  .visuel-box canvas { width:360px; height:360px; border-radius:6px; background:#222; }
+  .visuel-box .vs-champs { flex:1; min-width:260px; }
 </style>
 <script src="./vendor/markdown-it.min.js" defer></script>
 </head>
@@ -177,6 +182,17 @@
           <div><label>Catégorie</label><select id="e-cat"></select></div>
           <div><label>Île</label><select id="e-ile"></select></div>
           <div><label>Image de couverture (URL)</label><input id="e-image" placeholder="via Médiathèque ou URL"></div>
+        </div>
+        <div class="actions"><button type="button" id="e-visuel">🖼 Visuel Facebook</button></div>
+        <div id="visuel-box" class="visuel-box hidden">
+          <canvas id="vs-canvas" width="1080" height="1080"></canvas>
+          <div class="vs-champs">
+            <label>Titre du visuel (court et percutant)</label><textarea id="vs-titre" style="min-height:70px"></textarea>
+            <label>Nombre de mots en jaune à la fin du titre</label><input id="vs-n" type="number" min="0" max="12" value="2">
+            <label>Étiquette</label><input id="vs-etiquette">
+            <div id="vs-msg"></div>
+            <div class="actions"><button type="button" class="primary" id="vs-dl">Télécharger</button><button type="button" id="vs-fermer">Fermer</button></div>
+          </div>
         </div>
         <div class="row">
           <div><label>Source (nom du journal)</label><input id="e-sourcenom" placeholder="ex. Masiwa"></div>
@@ -345,6 +361,7 @@
 <script type="module">
 import { createApi } from './supabase.mjs';
 import { slugify, validateArticleDB, formToRow, summarizeArticles, upcomingScheduled, myPending, formatDateLongFr, relativeTime, abonnesToCsv, newsletterDueThisWeek, validateBreve, breveToRow, breveButtons, BREVE_MAX, insertLink, internalLinkTarget, searchArticles, ILES_ADMIN, ileAEnvoyer } from './lib.mjs';
+import { etiquetteParDefaut, creditDepuisCorps, motsEnCouleur, ajusterTitre } from './visuel.mjs';
 import { renderNewsletter, weekSubject, pickArticles } from './newsletter-template.mjs';
 
 // Config publique (anon + URL — sans danger dans le navigateur)
@@ -448,6 +465,86 @@ async function openEditor(id){
 $('e-titre').oninput = () => { if (!EDITING) $('e-slug').value = slugify($('e-titre').value); };
 $('e-body').oninput = renderPreview;
 function renderPreview(){ $('e-preview').innerHTML = md.render($('e-body').value||''); }
+
+// ---------- Visuel Facebook (1080 × 1080) ----------
+const VS = { photo: null, logo: null, ok: false };
+const VS_JAUNE = '#fcc624', VS_ROUGE = '#ce1329';
+function chargerImage(src){
+  return new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ko(new Error('image introuvable')); i.src = src; });
+}
+function dessinerVisuel(){
+  const c = $('vs-canvas'), ctx = c.getContext('2d'), W = 1080;
+  ctx.clearRect(0, 0, W, W);
+  if (!VS.ok) return;
+  // Photo en plein cadre (recadrage centré)
+  const p = VS.photo, k = Math.max(W / p.width, W / p.height), pw = p.width * k, ph = p.height * k;
+  ctx.drawImage(p, (W - pw) / 2, (W - ph) / 2, pw, ph);
+  const g = ctx.createLinearGradient(0, W * 0.4, 0, W);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+  ctx.fillStyle = g; ctx.fillRect(0, W * 0.4, W, W * 0.6);
+  // Logo
+  if (VS.logo) ctx.drawImage(VS.logo, 60, 50, 300, 300 * VS.logo.height / VS.logo.width);
+  // Crédit
+  const credit = creditDepuisCorps($('e-body').value);
+  ctx.textBaseline = 'alphabetic';
+  if (credit) { ctx.font = '500 26px Inter, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(credit, 75, W - 50, W - 150); }
+  // Titre (bas du bloc au-dessus du crédit)
+  const titre = $('vs-titre').value;
+  const mesure = (t, taille) => { ctx.font = '800 ' + taille + 'px Inter, sans-serif'; return ctx.measureText(t).width; };
+  const { taille, lignes } = ajusterTitre(titre, mesure);
+  const jaunes = motsEnCouleur(titre, $('vs-n').value);
+  const interligne = Math.round(taille * 1.08);
+  let y = W - 110 - (lignes.length - 1) * interligne;
+  const yHaut = y - taille;
+  ctx.font = '800 ' + taille + 'px Inter, sans-serif';
+  let idx = 0;
+  for (const ligne of lignes) {
+    let x = 75;
+    for (const mot of ligne) {
+      const enJaune = mot === '…' ? jaunes.has(idx - 1) : jaunes.has(idx);
+      ctx.fillStyle = enJaune ? VS_JAUNE : '#fff';
+      ctx.fillText(mot, x, y);
+      x += ctx.measureText(mot + ' ').width;
+      if (mot !== '…') idx++;
+    }
+    y += interligne;
+  }
+  // Étiquette au-dessus du titre
+  const etiq = $('vs-etiquette').value.trim();
+  if (etiq) {
+    ctx.font = '700 34px Inter, sans-serif';
+    const lw = ctx.measureText(etiq).width;
+    const eh = 58, ey = yHaut - 30 - eh;
+    ctx.fillStyle = VS_ROUGE; ctx.fillRect(75, ey, lw + 36, eh);
+    ctx.fillStyle = '#fff'; ctx.fillText(etiq, 93, ey + 42);
+  }
+}
+$('e-visuel').onclick = async () => {
+  const url = $('e-image').value.trim();
+  if (!url) return msg($('editMsg'), 'Ajoutez d’abord une image de couverture : pas de visuel sans photo.', 'err');
+  $('visuel-box').classList.remove('hidden');
+  $('vs-titre').value = $('e-seotitre').value.trim() || $('e-titre').value.trim();
+  const cat = (CATS.find((c) => c.slug === $('e-cat').value) || {}).nom || $('e-cat').value;
+  $('vs-etiquette').value = etiquetteParDefaut(cat, $('e-ile').value || null);
+  msg($('vs-msg'), 'Chargement…', 'ok'); $('vs-dl').disabled = true; VS.ok = false;
+  try {
+    await Promise.all([document.fonts.load('800 80px Inter'), document.fonts.load('700 34px Inter'), document.fonts.load('500 26px Inter')]);
+    const src = /^https?:/.test(url) ? url : '../' + url.replace(/^\//, '');
+    [VS.photo, VS.logo] = await Promise.all([chargerImage(src), chargerImage('../wp-content/uploads/2026/06/Logo-4.png').catch(() => null)]);
+    VS.ok = true; msg($('vs-msg'), ''); $('vs-dl').disabled = false;
+  } catch (e) { msg($('vs-msg'), 'Impossible de charger la photo : ' + e.message, 'err'); }
+  dessinerVisuel();
+};
+for (const id of ['vs-titre', 'vs-n', 'vs-etiquette']) $(id).oninput = dessinerVisuel;
+$('vs-fermer').onclick = () => $('visuel-box').classList.add('hidden');
+$('vs-dl').onclick = () => {
+  if (!VS.ok) return;
+  $('vs-canvas').toBlob((b) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = 'comoresnews-' + (slugify($('e-slug').value || $('vs-titre').value) || 'visuel') + '.jpg';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/jpeg', 0.92);
+};
 
 // ---------- Insertion de liens ----------
 let LK_SEL = [0, 0], LK_ARTICLES = [];
