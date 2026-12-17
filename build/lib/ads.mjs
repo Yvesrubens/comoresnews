@@ -11,7 +11,7 @@ export const SAS = {
     { id: 45656, name: 'MegaBanniere 1 728x90' },
     { id: 49046, name: 'MegaBanniere 2 728x90' },
     { id: 45655, name: 'Pave 1 300x250' },
-    { id: 49048, name: 'Pave 2 300x250' },
+    { id: 49048, name: 'Pave 2 Inread' },
     { id: 45654, name: 'GrandAngle 300x600' },
     { id: 94320, name: 'Floor Ad 728x90' },
   ],
@@ -33,6 +33,12 @@ sas.cmd.push(function () {
 // Un emplacement : conteneur + appel render.
 export function adSlot(id) {
   return `<div id="sas_${id}"></div><script type="application/javascript">sas.cmd.push(function(){sas.render("${id}");});</script>`;
+}
+
+// Emplacement inread (ex. Pavé 2) : la régie SmartAdServer injecte la créa
+// à partir de l'ancre « advertising_inread », placée avant l'appel render.
+export function inreadSlot(id) {
+  return `<div id="advertising_inread"></div><script type="application/javascript">sas.cmd.push(function(){sas.render("${id}");});</script>`;
 }
 
 function labeled(cls, inner) {
@@ -112,8 +118,10 @@ export function injectAds(html, cfg = SAS) {
   if (!p1Placed) bottomParts.push(labeled('', adSlot(45655)));
   bottomParts.push(labeled('cn-ad-desktop', adSlot(49046))); // MegaBanniere 2
 
-  // Pavé 2 : uniquement dans le corps des articles (après le 2e paragraphe).
-  html = insertInArticle(html, labeled('', adSlot(49048)));
+  // Pavé 2 (inread) : uniquement dans le corps des articles (après le 2e
+  // paragraphe). Pas d'habillage cn-ad : l'inread s'intègre au fil du texte et
+  // le conteneur « advertising_inread » reste vide (donc invisible) sans créa.
+  html = insertInArticle(html, inreadSlot(49048));
   const bottom = bottomParts.join('\n');
   if (html.includes('<footer class="cn-footer">')) {
     // Gabarit de la refonte : le pied de page entier suit les publicités.

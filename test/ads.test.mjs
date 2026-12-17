@@ -89,10 +89,15 @@ test('injectAds : GrandAngle et Pavé 1 dans la colonne', () => {
   }
 });
 
-test('injectAds : Pavé 2 après le 2e paragraphe du corps d\'article', () => {
+test('injectAds : Pavé 2 (inread) après le 2e paragraphe du corps d\'article', () => {
   const out = injectAds(mk('<div class="cn-article-body"><p>1</p><p>2</p><p>3</p></div>'));
-  const p2 = out.indexOf('2</p>'), s = out.indexOf('id="sas_49048"'), p3 = out.indexOf('<p>3');
-  assert.ok(p2 < s && s < p3);
+  const p2 = out.indexOf('2</p>');
+  const div = out.indexOf('id="advertising_inread"');
+  const script = out.indexOf('sas.render("49048")');
+  const p3 = out.indexOf('<p>3');
+  assert.ok(p2 < div && div < p3, 'le conteneur inread est inséré après le 2e paragraphe');
+  assert.ok(div < script, 'le div advertising_inread précède le script render du Pavé 2');
+  assert.doesNotMatch(out, /id="sas_49048"/, 'plus de conteneur sas_ standard pour le Pavé 2');
 });
 
 test('injectAds : bas de page avant cn-legal-bar, idempotent', () => {
